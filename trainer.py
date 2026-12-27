@@ -61,6 +61,22 @@ def generate_features(df):
         r_m = close.pct_change(10) * 100
         r_l = close.pct_change(21) * 100
         
+        # 7. Hurst Exponent (Trend persistence)
+        hurst = close.rolling(30).apply(lambda x: 0.5 if np.std(x) == 0 else np.polyfit(np.log(range(2, 10)), np.log([np.std(np.subtract(x.values[lag:], x.values[:-lag])) if np.std(np.subtract(x.values[lag:], x.values[:-lag])) > 1e-6 else 1e-6 for lag in range(2, 10)]), 1)[0] if len(x) >= 30 else 0.5)
+
+        # 8. TD Count (Simplified for rolling performance)
+        def calc_td_count(x):
+            count = 0
+            for i in range(0, 9):
+                idx = -1 - i
+                if len(x) > abs(idx) + 4:
+                    if x.iloc[idx] > x.iloc[idx-4]:
+                        count += 1
+                    else:
+                        break
+            return count
+        td = close.rolling(15).apply(calc_td_count)
+
         # 9. Squeeze & Coiling (NEW — replaces circular ensemble)
         bb_mid = close.rolling(20).mean()
         bb_std = close.rolling(20).std()
@@ -79,8 +95,8 @@ def generate_features(df):
             'f4_rs': r_s,
             'f5_rm': r_m,
             'f6_rl': r_l,
-            'f7_hurst': 0.5,
-            'f8_td': 0.0,
+            'f7_hurst': hurst.fillna(0.5),
+            'f8_td': td.fillna(0),
             'f9_squeeze': squeeze,
             'f10_coiling': coiling,
             'label': (actual_return > TARGET_RETURN).astype(int),
